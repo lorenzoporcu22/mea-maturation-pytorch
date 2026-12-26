@@ -3,7 +3,7 @@
 import numpy as np
 import torch
 
-from .training import standardize, train
+from .training import predict_recordings, standardize, train, train_on_windows
 
 
 def splits_by_well(wells):
@@ -37,6 +37,30 @@ def evaluate(make_model, x, y, splits, n_seeds=3):
             with torch.no_grad():
                 prediction = model(x_scaled[is_test]) * y_std + y_mean
             errors[seed, is_test] = (prediction - y[is_test]).abs().squeeze(1)
+    return errors.mean(dim=0).numpy()
+
+
+def evaluate_windows(make_model, windows, y, splits, n_seeds=3, device="cpu"):
+    """Same as evaluate, for recordings cut into windows of activity over time."""
+    windows, y = windows.to(device), y.to(device)
+    errors = torch.full((n_seeds, len(y)), float("nan"))
+    for split in splits:
+        is_train, is_val, is_test = (mask.to(device) for mask in split)
+        # One mean and one standard deviation per channel, from training data only.
+        mean = windows[is_train].mean(dim=(0, 1, 3), keepdim=True)
+        std = windows[is_train].std(dim=(0, 1, 3), keepdim=True)
+        x_scaled = (windows - mean) / std
+        y_mean, y_std = y[is_train].mean(), y[is_train].std()
+        y_scaled = (y - y_mean) / y_std
+        for seed in range(n_seeds):
+            torch.manual_seed(seed)
+            model = make_model().to(device)
+            train_on_windows(model, x_scaled, y_scaled, is_train, is_val)
+            with torch.no_grad():
+                prediction = predict_recordings(model, x_scaled[is_test])
+            prediction = prediction * y_std + y_mean
+            error = (prediction - y[is_test].squeeze(1)).abs()
+            errors[seed, split[2]] = error.cpu()
     return errors.mean(dim=0).numpy()
 
 

@@ -32,3 +32,25 @@ class MLP(nn.Module):
         x = self.relu(x)
         x = self.output(x)
         return x
+
+
+class CNN(nn.Module):
+    """Two convolutions over time, then the mean presence of each pattern.
+
+    Input: (batch, 2 channels, time). Output: one age per window.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv1d(2, 16, kernel_size=11, padding=5)
+        self.pool = nn.MaxPool1d(4)
+        self.conv2 = nn.Conv1d(16, 32, kernel_size=11, padding=5)
+        self.relu = nn.ReLU()
+        self.output = nn.Linear(32, 1)
+
+    def forward(self, x):
+        x = self.relu(self.conv1(x))
+        x = self.pool(x)
+        x = self.relu(self.conv2(x))
+        x = x.mean(dim=2)
+        return self.output(x)

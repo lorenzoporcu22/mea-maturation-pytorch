@@ -2,8 +2,14 @@ import numpy as np
 import torch
 from torch import nn
 
-from mea_maturation.evaluation import evaluate, splits_by_day, splits_by_well
-from mea_maturation.training import standardize, train
+from mea_maturation.evaluation import (
+    evaluate,
+    evaluate_windows,
+    splits_by_day,
+    splits_by_well,
+)
+from mea_maturation.models import CNN
+from mea_maturation.training import predict_recordings, standardize, train
 
 WELLS = np.repeat(["A3", "A4", "B3"], 19)
 DIVS = np.tile(np.arange(19), 3)
@@ -54,3 +60,24 @@ def test_evaluate_recovers_a_simple_rule():
     errors = evaluate(lambda: nn.Linear(2, 1), x, y, splits_by_well(WELLS), n_seeds=1)
     assert errors.shape == (57,)
     assert errors.mean() < 0.5
+
+
+def test_window_predictions_are_averaged_within_each_recording():
+    def first_value(x):
+        return x[:, 0, :1]
+
+    windows = torch.zeros(2, 10, 2, 5)
+    windows[0, :, 0, 0] = 3.0
+    windows[1, :, 0, 0] = torch.arange(10.0)
+    assert predict_recordings(first_value, windows).tolist() == [3.0, 4.5]
+
+
+def test_evaluate_windows_learns_from_signal_level():
+    generator = torch.Generator().manual_seed(0)
+    level = torch.randn(57, generator=generator)
+    noise = 0.1 * torch.randn(57, 4, 2, 40, generator=generator)
+    windows = level.view(-1, 1, 1, 1) + noise
+    y = (30 + 10 * level).view(-1, 1)
+    errors = evaluate_windows(CNN, windows, y, splits_by_well(WELLS), n_seeds=1)
+    assert errors.shape == (57,)
+    assert errors.mean() < 3  # always answering the mean gives about 8

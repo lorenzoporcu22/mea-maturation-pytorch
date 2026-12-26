@@ -1,7 +1,7 @@
 import torch
 from torch.utils.data import DataLoader
 
-from mea_maturation.models import MLP, CultureDataset
+from mea_maturation.models import CNN, MLP, CultureDataset
 
 
 def test_dataset_returns_matching_pairs():
@@ -25,3 +25,7 @@ def test_mlp_is_not_linear():
     with torch.no_grad():
         left, middle, right = model(torch.tensor([[-5.0], [0.0], [5.0]])).flatten()
     assert not torch.isclose((left + right) / 2, middle)
+
+
+def test_cnn_gives_one_prediction_per_window():
+    assert CNN()(torch.randn(5, 2, 120)).shape == (5, 1)
