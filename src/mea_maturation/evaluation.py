@@ -70,3 +70,15 @@ def mean_age_errors(y, splits):
     for is_train, _, is_test in splits:
         errors[is_test] = (y[is_test] - y[is_train].mean()).abs().squeeze(1)
     return errors.numpy()
+
+
+def splits_for_test(plates, wells, train_plate="MEA1"):
+    """Train on one plate and test on all the others.
+
+    Each well of the training plate is used once for early stopping. The plate must
+    be checked too, because different plates use the same well names.
+    """
+    is_test = torch.tensor(plates != train_plate)
+    for name in sorted(set(wells[plates == train_plate])):
+        is_val = torch.tensor((plates == train_plate) & (wells == name))
+        yield ~(is_test | is_val), is_val, is_test

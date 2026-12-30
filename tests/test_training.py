@@ -7,6 +7,7 @@ from mea_maturation.evaluation import (
     evaluate_windows,
     splits_by_day,
     splits_by_well,
+    splits_for_test,
 )
 from mea_maturation.models import CNN
 from mea_maturation.training import predict_recordings, standardize, train
@@ -81,3 +82,14 @@ def test_evaluate_windows_learns_from_signal_level():
     errors = evaluate_windows(CNN, windows, y, splits_by_well(WELLS), n_seeds=1)
     assert errors.shape == (57,)
     assert errors.mean() < 3  # always answering the mean gives about 8
+
+
+def test_test_plates_are_never_used_for_training():
+    plates = np.repeat(["MEA1", "MEA2"], 57)
+    wells = np.tile(WELLS, 2)  # both plates use the same well names
+    splits = list(splits_for_test(plates, wells))
+    assert len(splits) == 3
+    for is_train, is_val, is_test in splits:
+        assert set(plates[is_train.numpy()]) == set(plates[is_val.numpy()]) == {"MEA1"}
+        assert (is_train.sum(), is_val.sum(), is_test.sum()) == (38, 19, 57)
+        assert not (is_train & is_val).any()

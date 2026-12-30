@@ -5,9 +5,39 @@ from its spiking activity alone? This project answers the question with PyTorch
 and public microelectrode array (MEA) recordings.
 
 I use it to learn PyTorch step by step, on the type of data I worked with in my
-master's thesis. **Work in progress:** the final test has not been run yet.
+master's thesis.
 
-## Results so far
+**Short answer:** yes for new cultures from the same differentiation batch (mean error
+4.6 days over a range of 3 to 66 days), but no for a different batch.
+
+## Final test
+
+All models were trained on plate MEA1 and tested once on two plates that were never
+used before. The MLP was chosen as the main model before the test.
+
+Mean absolute error in days:
+
+| Model | MEA2: new plate, same batch | MEA4: new plate, new batch |
+|---|---|---|
+| Always the mean age | 16.5 | 10.3 |
+| Linear regression, 6 features | 7.1 | 9.4 |
+| **Small neural network (MLP), 6 features** | **4.6** | **10.2** |
+| Convolutional network (CNN), activity over time | 4.0 | 7.8 |
+
+- **Same batch:** the error of the MLP is almost the same as in cross-validation
+  (4.5 days).
+- **New batch:** the MLP is no better than always answering the mean age. At the same
+  ages, its error in cross-validation on MEA1 was only 2.6 days. Most of the error
+  comes from DIV 28 (about 18 days). A likely reason is that this batch matures at a
+  different pace: its spike count already falls between DIV 21 and 28, while on MEA1
+  it peaks at DIV 24. One batch with three ages is not enough to prove it.
+- The CNN was better on both plates, but choosing it now would mean choosing on the
+  test data. It needs a new test on new data.
+
+A model like this should be trained on several differentiation batches before it is
+used on new experiments.
+
+## Cross-validation on MEA1
 
 Mean absolute error in days, on recordings from 3 to 66 days in vitro (DIV):
 
@@ -28,7 +58,7 @@ with age, and a straight line cannot follow that.
 The CNN finds its own patterns in the activity, without hand-made features. It is as
 good as the MLP on unseen wells, but clearly worse on unseen days: it probably learns
 some details of single recording sessions. With only six wells, the simpler model is
-the better choice, so **the MLP is the main model for the final test**.
+the safer choice, so the MLP was selected as the main model for the final test.
 
 ![Error of the MLP and the CNN at each age](figures/error_by_age.png)
 
@@ -62,15 +92,14 @@ recordings) and released under CC BY 4.0
 
 ## Limitations
 
-- There are only six wells in cross-validation, all from one plate and one
-  differentiation batch. The results do not yet show that the model works on other
-  cultures.
+- All training data come from six wells of one plate and one differentiation batch.
+- The new batch is tested on only six wells and three ages.
 - For the CNN, bins of 0.1 s were also tried and gave a larger error on unseen wells
   (6.1 days), so its result is slightly optimistic.
 - Age and recording session go together. The test on unseen days reduces this
   problem but does not remove it.
-- MEA1 and MEA2 were recorded in parallel, so they may share session effects. MEA4
-  is more independent, but covers only three ages.
+- MEA1 and MEA2 were recorded in parallel, so they may share session effects, and the
+  result on MEA2 may be optimistic.
 
 ## Notebooks
 
@@ -78,6 +107,7 @@ recordings) and released under CC BY 4.0
 2. [A first neural network](notebooks/02_first_neural_network.ipynb)
 3. [How good is the model, really?](notebooks/03_evaluation.ipynb)
 4. [A convolutional network on activity over time](notebooks/04_cnn.ipynb)
+5. [The final test](notebooks/05_final_test.ipynb)
 
 ## Run it
 
@@ -87,9 +117,11 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 python scripts/download_data.py   # about 210 MB
 pytest
-python scripts/evaluate.py        # about 1.5 minutes on an Apple M4
+python scripts/evaluate.py        # cross-validation, about 1.5 minutes on an Apple M4
+python scripts/final_test.py      # final test, about 1 minute
 ```
 
 ## Next steps
 
-- The final test on MEA2 and MEA4, with all models trained on MEA1 only
+- Train on several differentiation batches, and test on batches left out of training
+- Test the CNN again on new data
